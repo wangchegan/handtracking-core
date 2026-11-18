@@ -1,0 +1,33 @@
+# 模型权重与数据（不随仓库分发）
+models/**/*.bin
+models/**/*.npz
+data/*.npz
+data/*.tar.gz
+*.onnx
+
+# 编译产物
+native/*.so
+native/*.pyd
+build/
+*.o
+
+# 运行输出
+results/
+*.log
+*.csv
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# 编辑器
+.vscode/
+.idea/
+.DS_Store
+
+# ����������ʱĿ¼
+.pytest_tmp/
+.tmp*/

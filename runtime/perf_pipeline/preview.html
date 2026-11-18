@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>X5 完整双手预览</title>
+<style>
+body{margin:0;background:#101720;color:#e0e8f0;font:15px system-ui,sans-serif}main{max-width:1180px;margin:auto;padding:18px}
+h1{font-size:22px}canvas{width:100%;display:block;background:#182432;border-radius:8px}#world{max-height:440px;touch-action:none}
+section{margin:18px 0}label{margin-right:18px}p{line-height:1.6}.note{color:#ebc37a}#status{font-family:monospace;white-space:pre-wrap}
+</style>
+<main><h1>X5 完整双手 pipeline</h1>
+<p class="note">当前几何使用性能测试相机参数，尚未标定。投影偏差与三维位置不能作为米制精度结论。</p>
+<p>青色点：YOLO 观测；绿色：左手最终 MANO；橙色：右手最终 MANO。图像、ROI 和最终关节来自同一准入帧。</p>
+<label><input id="observations" type="checkbox" checked>显示二维观测</label>
+<label><input id="projection" type="checkbox" checked>显示最终 MANO 投影</label>
+<section><canvas id="stereo" width="960" height="270"></canvas></section>
+<p id="status">等待完整流水线输出…</p>
+<p id="error" class="note"></p>
+<section><h2>三维骨架</h2><p>拖动旋转，滚轮缩放；保留双手相对位置，自动居中。此视图展示最终滤波关节，不重新运行模型。</p>
+<canvas id="world" width="960" height="400"></canvas></section></main>
+<script>
+'use strict';
+const stereo=document.querySelector('#stereo'), world=document.querySelector('#world');
+const edges=[];for(let f=0;f<5;f++){const b=1+4*f;edges.push([0,b],[b,b+1],[b+1,b+2],[b+2,b+3]);}
+const colors=['#62e3ad','#ffb763'];let current=null,currentImage=null,sequence=0,yaw=.4,pitch=-.3,zoom=1,drag=null;
+function point(p){return Array.isArray(p)&&p.length>=2&&p.every(Number.isFinite);}
+function bones(ctx,pts,color,radius){ctx.strokeStyle=color;ctx.fillStyle=color;ctx.lineWidth=2;
+ for(const [a,b] of edges){if(point(pts[a])&&point(pts[b])){ctx.beginPath();ctx.moveTo(...pts[a].slice(0,2));ctx.lineTo(...pts[b].slice(0,2));ctx.stroke();}}
+ for(const p of pts){if(point(p)){ctx.beginPath();ctx.arc(p[0],p[1],radius,0,2*Math.PI);ctx.fill();}}}
+function drawStereo(){if(!current||!currentImage)return;const c=stereo.getContext('2d'),f=current;
+ stereo.width=currentImage.naturalWidth;stereo.height=currentImage.naturalHeight;c.drawImage(currentImage,0,0);
+ const sx=stereo.width/2/f.width,sy=stereo.height/f.height;
+ for(let eye=0;eye<2;eye++){const off=eye*stereo.width/2;c.save();c.beginPath();c.rect(off,0,stereo.width/2,stereo.height);c.clip();
+  for(const roi of f.rois){const box=eye?roi.win_r:roi.win_l;c.strokeStyle=colors[roi.is_right?1:0];c.lineWidth=1;c.strokeRect(off+box[0]*sx,box[1]*sy,box[2]*sx,box[2]*sy);
+   c.fillStyle=c.strokeStyle;c.font='12px sans-serif';c.fillText('ID '+roi.tid,off+box[0]*sx,Math.max(14,box[1]*sy-4));
+   if(document.querySelector('#observations').checked){for(const p of (eye?roi.observed_r:roi.observed_l)){if(point(p)&&p[2]>.3){c.fillStyle='#48d6f4';c.fillRect(off+p[0]*sx-1,p[1]*sy-1,3,3);}}}}
+  if(document.querySelector('#projection').checked){for(const h of f.hands){const pts=(eye?h.uv_r:h.uv_l).map(p=>point(p)?[off+p[0]*sx,p[1]*sy]:null);bones(c,pts,colors[h.is_right?1:0],2);}}
+  c.restore();c.fillStyle='white';c.fillText(eye?'右目':'左目',off+8,16);
+ }}
+function drawWorld(){const c=world.getContext('2d');c.clearRect(0,0,world.width,world.height);if(!current)return;
+ const all=current.hands.flatMap(h=>h.joints.filter(point));if(!all.length){c.fillStyle='white';c.fillText('本帧没有成功的完整手部结果',20,30);return;}
+ const lo=[0,1,2].map(i=>Math.min(...all.map(p=>p[i]))),hi=[0,1,2].map(i=>Math.max(...all.map(p=>p[i])));
+ const center=lo.map((v,i)=>(v+hi[i])/2),span=Math.max(...hi.map((v,i)=>v-lo[i]),.05),scale=280/span*zoom;
+ const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
+ function project(p){if(!point(p))return null;const [x,y,z]=p.map((v,i)=>v-center[i]),xx=cy*x+sy*z,zz=-sy*x+cy*z;
+  return [world.width/2+xx*scale,world.height/2+(cp*y-sp*zz)*scale];}
+ for(const h of current.hands)bones(c,h.joints.map(project),colors[h.is_right?1:0],3);
+}
+world.onpointerdown=e=>{drag=[e.clientX,e.clientY];world.setPointerCapture(e.pointerId);};
+world.onpointerup=()=>drag=null;world.onpointercancel=()=>drag=null;
+world.onpointermove=e=>{if(!drag)return;yaw+=(e.clientX-drag[0])*.01;pitch+=(e.clientY-drag[1])*.01;drag=[e.clientX,e.clientY];drawWorld();};
+world.onwheel=e=>{e.preventDefault();zoom=Math.min(5,Math.max(.2,zoom*Math.exp(-e.deltaY*.001)));drawWorld();};
+document.querySelector('#observations').onchange=drawStereo;document.querySelector('#projection').onchange=drawStereo;
+let lastNew=performance.now(),lastPair=null;
+async function poll(){try{const response=await fetch('/frame.json',{cache:'no-store'});
+ if(response.ok){const frame=await response.json();if(frame.pair_id!==lastPair){const image=new Image();image.src=frame.image;await image.decode();
+  current=frame;currentImage=image;lastPair=frame.pair_id;lastNew=performance.now();sequence++;drawStereo();drawWorld();}
+ document.querySelector('#status').textContent=`来源 ${frame.source} | 帧 ${frame.pair_id} | 成功手 ${frame.hands.length}/${frame.rois.length} | 画面更新 ${sequence} 次 | 距上次更新 ${((performance.now()-lastNew)/1000).toFixed(1)} s`;
+ if(performance.now()-lastNew>2000)document.querySelector('#error').textContent='画面已停止更新，请检查运行终端。';}
+ const status=await (await fetch('/status.json',{cache:'no-store'})).json();
+ if(status.error)document.querySelector('#error').textContent='预览错误：'+status.error;
+ else if(performance.now()-lastNew<=2000)document.querySelector('#error').textContent='';
+ }catch(error){document.querySelector('#error').textContent='连接断开：'+error.message;}finally{setTimeout(poll,200);}}
+poll();
+</script></html>

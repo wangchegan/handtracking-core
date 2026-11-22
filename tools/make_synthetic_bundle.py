@@ -11,9 +11,9 @@
     meta_l   (n, 3) float32       每帧 [缩放, 偏移_x, 偏移_y]
     meta_r   (n, 3) float32
 
-画面是两个缓慢摆动的「手」代理（掌心椭圆 + 五指短杆）叠加在渐变与光栅背景上。
+画面是两个缓慢摆动的手代理（掌心椭圆 + 五指短杆），叠加在渐变与光栅背景上。
 左右目之间存在水平视差与垂直偏移，因此双目匹配的 dy 门限有真实信号可依据；
-注意这只是几何占位，**不含真实手部外观**，不能用于评估检测或姿态精度。
+这只是几何占位，不含真实手部外观，不能用于评估检测或姿态精度。
 
 用法：
     python tools/make_synthetic_bundle.py --out tests/fixtures/bundle_synthetic.npz
@@ -38,7 +38,7 @@ def _scene(u, v, phase):
     bg = bg + 0.04 * np.sin(2 * np.pi * (u * 4.0 - v * 1.5) - phase * 0.2)
 
     img = bg
-    # 两个「手」代理：掌心椭圆 + 五指
+    # 两个手代理：掌心椭圆 + 五指
     for hand in range(2):
         cx = 0.30 + 0.40 * hand + 0.06 * np.sin(phase + 1.7 * hand)
         cy = 0.45 + 0.10 * np.cos(phase * 0.8 + hand)

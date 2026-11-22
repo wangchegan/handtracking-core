@@ -1,3 +1,3 @@
 # models/yolo
 
-把你自己转换出的 YOLO headsplit INT8 bin 放在这里。
+本目录用于存放自行转换的 YOLO headsplit INT8 模型文件（`.bin`）。

@@ -4,11 +4,11 @@
 
 功能：
   预览     --stream PORT 起一个 MJPEG 网页，浏览器打开 http://<板子IP>:PORT
-  触发     网页上点「开始截取」按钮 / 按 S 键 / 终端回车 -> 排队，并等待 --start-delay 秒
+  触发     网页上点开始截取按钮、按 S 键或终端回车 -> 排队，并等待 --start-delay 秒
   保存     每触发一次存 --num-frames 对：left/left_%05d.jpg + right/right_%05d.jpg
   去畸变   可选：给了 --camera-params 才去畸变（现在没有标定，默认不做）
 
-左右目关系：**成对截取**，不是轮流。每轮先取 cam0(左) 再取 cam1(右)，
+左右目关系：成对截取，不是轮流。每轮先取 cam0(左) 再取 cam1(右)，
 两张图用同一个序号保存为一对。注意两路 MIPI 是先后读取、非硬件同步，
 快速运动时左右目可能有 ~1 帧以内的偏移。
 
@@ -42,7 +42,7 @@ DEFAULT_BRIDGE = os.environ.get(
 )
 
 
-# ============================================================ 预览/触发共享状态
+# ---- 预览/触发共享状态
 class State:
     def __init__(self):
         self.lock = threading.Lock()
@@ -187,7 +187,7 @@ def start_stdin_trigger(default_n, start_delay):
     threading.Thread(target=loop, daemon=True).start()
 
 
-# ============================================================ 标定 / 去畸变
+# ---- 标定 / 去畸变
 def load_camera_params(path):
     with Path(path).open("r", encoding="utf-8") as fh:
         cameras = {
@@ -219,7 +219,7 @@ def build_maps(camera_params):
     return maps
 
 
-# ============================================================ 双目相机
+# ---- 双目相机
 class StereoCamera:
     """通过 libimax219_bridge.so 打开两路 IMX219（bit0=左, bit1=右）。"""
 
@@ -256,14 +256,14 @@ class StereoCamera:
         return self
 
     def get_nv12_view(self, cam_id):
-        """取一帧 NV12，返回**复用缓冲的零拷贝 numpy 视图** (h*3//2, w)。
+        """取一帧 NV12，返回复用缓冲的零拷贝 numpy 视图 (h*3//2, w)。
 
         与旧实现 `bytes((c_ubyte*size)())` 的区别（板端实测 300 次均值）：
             bytes(ctypes array) = 1.68 ms/次   ← 慢在 Python 层的逐字节转换
             numpy 视图          = 0.00 ms/次   ← 直接指向同一块内存
         每帧每目省 ~1.7ms，并消除多线程下 12~17ms 的随机尖峰（p95）。
 
-        注意：同一相机的下一次调用会覆盖这块内存。当前每个相机只有一个读取
+        同一相机的下一次调用会覆盖这块内存。当前每个相机只有一个读取
         线程、取到帧后立刻做完 letterbox/预览，因此是安全的。
         """
         size = self.out_w * self.out_h * 3 // 2
@@ -291,7 +291,7 @@ class StereoCamera:
             self.opened = False
 
 
-# ============================================================ 主流程
+# ---- 主流程
 def parse_args():
     p = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)

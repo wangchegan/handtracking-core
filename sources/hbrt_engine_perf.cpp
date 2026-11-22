@@ -502,7 +502,7 @@ class PerfEngine : public std::enable_shared_from_this<PerfEngine> {
           s.task = nullptr;
           released++;
         } else {
-          // 超时：设备可能仍在访问这些缓冲，**不能**释放内存（宁可泄漏也不能 UAF）。
+          // 超时：设备可能仍在访问这些缓冲，不能释放内存（宁可泄漏也不能 UAF）。
           timed_out++;
           faulted_ = true;
           continue;

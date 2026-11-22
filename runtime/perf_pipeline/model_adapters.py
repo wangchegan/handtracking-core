@@ -219,7 +219,7 @@ class DepthAdapter(object):
     def decode(self, outs):
         """Full 352x640 disparity map (kept for benches / visualisation).
 
-        注意：整图解码在 A55 上要 76 ms，比一次推理（68 ms）还贵。流水线里不要用它，
+        整图解码在 A55 上要 76 ms，比一次推理（68 ms）还贵，流水线里不要用它，
         用 :meth:`sample_from_raw` 只解需要的 5x5 邻域。
         """
         disp = np.asarray(outs[0])
@@ -326,10 +326,10 @@ def build_yolo_inputs(lb_l, lb_r):
 class LightStereoAdapter(object):
     """LightStereo（midas 分支）adapter：2× RGB NHWC -> 1× float32 视差图。
 
-    与 DStereo 的合同**完全不同**，因此是独立实现，不复用 disp+spx 解码：
+    与 DStereo 的合同完全不同，所以是独立实现，不复用 disp+spx 解码：
       * 输入：``left``/``right``，HB_DNN_IMG_TYPE_RGB，NHWC (1,352,640,3)，675,840 B/目
-        —— 流水线给的是 NV12，所以这里要就地做 NV12->RGB888 转换（成本计入 model_submit）
-      * 输出：``disp_pred``，F32 (1,1,352,640)，**无量化**，直接读即为视差（模型像素）
+        流水线给的是 NV12，所以这里要就地做 NV12->RGB888 转换（成本计入 model_submit）
+      * 输出：``disp_pred``，F32 (1,1,352,640)，无量化，直接读即为视差（模型像素）
       * 视差的物理尺度/符号未与参考实现对照过 → 只当"模型像素"用，
         记录 ``disp_scale_known=False``，不得据此声称度量正确。
     """
@@ -374,7 +374,7 @@ class LightStereoAdapter(object):
     def to_nchw_int8(self, nv12):
         """上游部署合同：RGB 各通道减 128 后按 NCHW 平面字节排列（int8）。
 
-        张量元信息写的是 NHWC/RGB，但**字节排布**要按 NCHW 平面送，
+        张量元信息写的是 NHWC/RGB，但字节排布要按 NCHW 平面送，
         这是部署侧的约定，不能只按张量元信息推断。
         """
         rgb = self.to_rgb(nv12)

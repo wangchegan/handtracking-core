@@ -164,7 +164,7 @@ def postprocess(bd, cls, kp3, anchor, stride, conf_thr=0.25, iou_thr=0.45, max_c
     bd:(4,16,8400) cls:(2,8400) kp3:(21,3,8400)
     """
     scores_all = cls.max(axis=0)
-    # 全图最高分(哪怕低于阈值) + 它所在的位置 —— 用于事后判断
+    # 全图最高分(哪怕低于阈值) + 它所在的位置, 用于事后判断
     # "是阈值挡住了" / "模型根本没看到" / "分数高但在别的地方(不是这只手)"
     if scores_all.size:
         _si = int(np.argmax(scores_all))

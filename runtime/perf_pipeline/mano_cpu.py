@@ -101,7 +101,7 @@ class ManoModel:
         root_rotation: (3,3) rotation applied about the wrist joint
         root_translation: (3,) translation added last
         wrist_relative: True 时先把腕点平移到原点，返回的 vertices/joints 是
-            **腕相对**坐标；此时根旋转的枢轴就是原点（与"绕腕旋转"等价）。
+            腕相对坐标；此时根旋转的枢轴就是原点（与"绕腕旋转"等价）。
             rigid-root 求解器要求 wrist-relative 输入，否则 R·P+t 与
             R(P−w)+w+t 会相差 w−R·w。
         """
@@ -178,7 +178,7 @@ class ManoModel:
             vertices = vertices - w
             joints = joints - w
 
-        # 7) root transform last. The root rotation must act **about the wrist joint**:
+        # 7) root transform last. The root rotation must act about the wrist joint:
         # in the reference LBS the root transform is [R | j_rest[0]], so a pure root
         # rotation pivots at the wrist, not at the template origin.
         if root_rotation is not None:

@@ -377,9 +377,9 @@ def _solve_rigid_root_ref(camera, joints_local, obs_uv, obs_score, obs_valid,
 # 与 v1/ref 的三处语义差别（都是修正，不是"另一个口味"）：
 #   1. 每目施加自己的外参 camera.R[eye] / camera.t[eye]（右目基线进入残差）；
 #   2. 旋转雅可比用 -skew(R·P)（绕局部几何旋转），并左乘该目外参旋转；
-#   3. 变量按 rot_scale/trans_scale 归一化求解后，**乘**回尺度恢复世界增量
+#   3. 变量按 rot_scale/trans_scale 归一化求解后乘回尺度，恢复世界增量
 #      （v1/ref 是除以尺度，导致增量被放大、经常顶到限幅）。
-# 另：有效关节数按**不同 joint id** 统计；收敛性单独记录（仍固定执行 iters 次更新）。
+# 另：有效关节数按不同 joint id 统计；收敛性单独记录（仍固定执行 iters 次更新）。
 # ---------------------------------------------------------------------------
 def _project_eye(camera, eye, X):
     """参考系点 X (N,3) -> 该目像素 (u,v) 与深度 z。"""
@@ -398,7 +398,7 @@ def solve_rigid_root_v2(camera, joints_local, obs_uv, obs_score, obs_valid,
                         step_tol=1e-4, workspace=None, timeline=None):
     """Rigid-root v2（修正版）。
 
-    约定：``R_new = Exp(dw)·R``、``t_new = t + dw_t``；旋转作用在**局部几何**上，
+    约定：``R_new = Exp(dw)·R``、``t_new = t + dw_t``；旋转作用在局部几何上，
     局部点应为 wrist-relative（见 mano_cpu.forward(wrist_relative=True)）。
     """
     mark = timeline.marker() if timeline is not None else lambda stage: None

@@ -4,7 +4,7 @@
 
 与生产入口 `run_yolo_headsplit_stereo_pipe.py` 的关系
 ----------------------------------------------------
-* 生产入口、`hbrt_engine`、YOLO 模型与 anchors 全部保持不动，本文件是**独立新增**入口；
+* 生产入口、`hbrt_engine`、YOLO 模型与 anchors 全部保持不动，本文件是独立新增的入口；
 * 复用：相机桥接 `StereoCamera`、letterbox `letterbox_nv12`、YOLO 后处理
   `postprocess`、在线匈牙利匹配 `HandTracker`、ROI 窗口工具 `hand_center_2d/_rect`；
 * 新增：多输入 `hbrt_engine_perf`、双目深度代理（DStereo）、MobileHand 回归、
@@ -53,7 +53,7 @@ def parse_args(defaults=None):
                     help="故障注入：在第 PAIR_ID 帧故意不取深度结果且不回收")
     ap.add_argument("--inject-abandon-last", action="store_true",
                     help="故障注入：在测量窗口关闭后的最后一帧放弃取深度结果，"
-                         "使关闭时该任务仍在执行，从而触发 WaitTaskDone 超时分支")
+                         "使关闭时该任务仍在执行，触发 WaitTaskDone 超时分支")
     ap.add_argument("--close-force-timeout", action="store_true",
                     help="测试钩子：关闭时把所有在跑任务当作等待超时，验证不释放+faulted 分支")
     ap.add_argument("--close-wait-ms", type=int, default=2000,
@@ -533,7 +533,7 @@ def main(defaults=None):
     def _record_wait_stats(engine, name):
         """方向文档 §6.1：把一次 wait 拆成 设备等待 / 输出缓存失效 / 输出拷贝 三段。
 
-        注意：这段必须在**任何**返回路径上都执行，不能被 --io-account 的分支跳过。
+        这段必须在所有返回路径上执行，不能被 --io-account 的分支跳过。
         """
         try:
             _st = engine.last_wait_stats()
@@ -950,7 +950,7 @@ def main(defaults=None):
                     rec["depth_numeric_valid"] = False
                 p = params[k] if k < len(params) else None
                 if p is None:
-                    # 模型没给参数 = 这只手没有结果，**不能**计入 hand_records
+                    # 模型没给参数 = 这只手没有结果，不能计入 hand_records
                     rec["fail_reason"] = ("depth_inference_failed" if depth_task_failed
                                           else "mano_inference_failed")
                     bump("hand_fail")
@@ -958,7 +958,7 @@ def main(defaults=None):
                     continue
                 if depth_task_failed:
                     # 深度推理没成功执行：不能退回默认深度继续算完再记 success。
-                    # 与"推理完成但数值无效"区分开——后者允许回退并记 geometry_fallback。
+                    # 与"推理完成但数值无效"区分开：后者允许回退并记 geometry_fallback。
                     rec["fail_reason"] = "depth_inference_failed"
                     bump("hand_fail")
                     hand_failures.append({"tid": roi["tid"], "reason": rec["fail_reason"]})
@@ -1032,7 +1032,7 @@ def main(defaults=None):
                 Rf = geo.exp_so3(st["R"])
                 if mirrored:
                     # 求解器拿到的关节点已经是左手（反射后）几何，它返回的 R 就是作用在
-                    # 该几何上的旋转；这里只需把点反射回去，**不能再反射 R**，否则等于
+                    # 该几何上的旋转；这里只需把点反射回去，不能再反射 R，否则等于
                     # 把求解结果推翻（F·R·F 作用在 F·P 上得 F·R·P，而不是求解器拟合的姿态）。
                     verts2 = mano_model.mirror_points(verts2)
                     joints2 = mano_model.mirror_points(joints2)
@@ -1058,7 +1058,7 @@ def main(defaults=None):
                     "camera_config_hash": cam_cfg_hash,
                     "mano_backend": mano.backend_id,
                     "depth_backend": depth.backend_id if depth is not None else None,
-                    # 记录**最终几何实际使用的**参数（滤波后），否则无法重建输出
+                    # 记录最终几何实际使用的参数（滤波后），否则无法重建输出
                     "geometry_source": "filtered",
                     "betas": np.asarray(st["beta"]).tolist(),
                     "joint_rotations": mano_model.joint_rotations(st["ang"]).tolist(),
@@ -1079,8 +1079,7 @@ def main(defaults=None):
                 if cohort_in_window():
                     per_tid_w[roi["tid"]] = per_tid_w.get(roi["tid"], 0) + 1
                 hand_records.append(rec)
-            # 只有"该帧所有计划手任务都拿到结果"才算完整帧（方案 §8.2）。
-            # 只有"该帧所有计划手任务都 success"才算完整帧。
+            # 该帧所有计划手任务都 success 才算完整帧（方案 §8.2）。
             # hand_records 只包含成功的手（失败的手在循环里 continue，不进列表），
             # 所以这里比较的是"成功数 vs 计划数"，失败会计入 incomplete_pairs。
             n_ok = sum(1 for r in hand_records if r.get("success"))
@@ -1338,7 +1337,7 @@ def main(defaults=None):
                         say("[measure] window closed")
                     break
         else:
-            # 独立按期释放线程：按 30 Hz 时间轴推进，**不补发积压帧**；
+            # 独立按期释放线程：按 30 Hz 时间轴推进，不补发积压帧；
             # 主线程只从"容量 1 的最新帧槽"取帧。这样迟到/丢弃都能被计数，
             # 延迟才能拆成 release_lateness 与 admit→emit 两段。
             rel_slot = LatestSlot((measure_t0, measure_t1))
@@ -1636,7 +1635,7 @@ def main(defaults=None):
                                 and not any(counters.get(k, 0) for k in
                                             ("finish_exception", "producer_exception", "reader_exceptions",
                                              "yolo_fail", "hand_fail", "injected_abandon_depth")))
-    # 负载校验的分母是**计划手任务**（hand_tasks），不是成功结果：
+    # 负载校验的分母是计划手任务（hand_tasks），不是成功结果：
     # 否则失败的手会同时从分子分母消失，把覆盖率算虚高。
     planned = max(1, wc_get("hand_tasks"))
     cpu_workload_validated = bool(

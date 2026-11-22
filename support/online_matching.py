@@ -7,7 +7,7 @@
   (B) 同目跨帧关联 : 本帧的框 <-> 已有轨迹      （Kalman 预测 + 手性 + 尺寸）
 
 数据驱动先验: 现在没做双目校正, 极线不是水平线(实测同手 yL-yR 中位 64.8px),
-所以用「两目各只有 1 个框」的无歧义帧来拟合 dy 与 视差/框宽 的分布,
+所以用两目各只有 1 个框的无歧义帧来拟合 dy 与 视差/框宽 的分布,
 再以负对数似然作为代价, 而不是用固定阈值。
 
 离线开发/可视化见 yolo_test/dev_matching.py
@@ -28,7 +28,7 @@ def assign(C):
     """最小代价二部匹配。返回 (rows, cols)。
 
     小规模(T,O <= SMALL_N)用全排列穷举: 上界 4! = 24 种, 纯 Python 只要几微秒。
-    大规模才退回 scipy.linear_sum_assignment —— 它对**极小矩阵**也有约 150us 的
+    大规模才退回 scipy.linear_sum_assignment: 它对极小矩阵也有约 150us 的
     固定开销, 而跟踪场景里 T/O 几乎永远 <= 4, 所以短路能省掉绝大部分时间。
     """
     T, O = C.shape
@@ -121,11 +121,11 @@ def _kp_at(kps, i):
 
 # ----------------------------------------------------------------- 单眼 Kalman
 class Track2D:
-    """单眼 2D 常速度滤波 (alpha-beta)。**纯 Python, 不用 numpy。**
+    """单眼 2D 常速度滤波 (alpha-beta)。纯 Python, 不用 numpy。
 
     为什么不用卡尔曼: 匹配只需要"准的位置预测", 不需要协方差矩阵。
-    实测背景——用 numpy 卡尔曼时, 2.11 条轨迹/帧却要 0.34ms(预测)+0.9ms(其余),
-    因为瓶颈是 numpy 对**极小矩阵**的固定调用开销(单次 10~30us), 不是计算量。
+    实测背景: 用 numpy 卡尔曼时, 2.11 条轨迹/帧却要 0.34ms(预测)+0.9ms(其余),
+    因为瓶颈是 numpy 对极小矩阵的固定调用开销(单次 10~30us), 不是计算量。
     换成 8 个 float + 两次乘加后, 同等工作量降到微秒级。
 
     state: cx, cy, w, h, vx, vy, vw, vh (像素 / 每帧位移)
@@ -177,7 +177,7 @@ class Track2D:
 class EpipolarPrior:
     """dy = yL - yR 与 disp/w 的数据驱动分布(中位数 + 稳健尺度)。
 
-    用无歧义帧(两目各只有 1 个框)拟合 —— 那时配对是确定的。
+    用无歧义帧(两目各只有 1 个框)拟合, 那时配对是确定的。
     """
 
     def __init__(self, dy_med=60.0, dy_scale=12.0, dy_lo=-1e9, dy_hi=1e9,
@@ -219,7 +219,7 @@ class EpipolarPrior:
         return p
 
     def nll(self, dy):
-        """(yL - yR) 偏离同手分布的负对数似然 —— 越小越像同一只手"""
+        """(yL - yR) 偏离同手分布的负对数似然, 越小越像同一只手"""
         z = abs(float(dy) - self.dy_med) / self.dy_scale
         return 0.5 * z * z                     # 高斯的负对数似然(去掉常数)
 
@@ -333,7 +333,7 @@ class HandTracker:
             return [], set(), set()
         C = np.full((T, O), INF)
         for k, tr in enumerate(self.tracks):
-            # 注意: update() 已经把 tr.box 清空, 这里必须用**预测框**做参考
+            # update() 已经把 tr.box 清空, 这里必须用预测框做参考
             pv = pred.get(tr.tid) or {}
             ref = pv.get("L")
             if ref is None:
